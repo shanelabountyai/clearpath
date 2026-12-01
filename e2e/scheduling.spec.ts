@@ -24,8 +24,15 @@ test.describe('the calendar', () => {
   });
 
   test('a cancellation states its consequence before the click', async ({ page }) => {
+    // The seed's sessions sit on fixed dates that have slid into the past, so next Monday can be
+    // empty. Move one open session onto it, keeping its time of day, as the work-list test below does.
+    const monday = nextMonday();
+    sql(`update "Appointment" set "startAt" = "startAt" + ('${monday}'::date - "startAt"::date) * interval '1 day',
+           "endAt" = "endAt" + ('${monday}'::date - "startAt"::date) * interval '1 day'
+         where id = (select id from "Appointment" where status in ('scheduled', 'confirmed')
+           order by "startAt" desc limit 1)`);
     await actAs(page, USERS.frontDesk);
-    await page.goto(`/calendar?date=${nextMonday()}`);
+    await page.goto(`/calendar?date=${monday}`);
     await page.locator('a[href^="/appointments/"]').first().click();
 
     await expect(page.getByRole('heading', { name: /Cancel/ })).toBeVisible();
